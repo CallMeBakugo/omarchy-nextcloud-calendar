@@ -1,0 +1,22 @@
+{
+  "refresh": "Refresh events",
+  "openWeb": "Open Nextcloud Calendar",
+  "empty": "No events",
+  "allDay": "All day",
+  "ongoing": "Continues",
+  "untitled": "Untitled event",
+  "loading": "Loading events…",
+  "pairing": "Grant access in your browser to connect your calendar.",
+  "unpaired": "Connect your Nextcloud account to see events.",
+  "connect": "Connect Nextcloud",
+  "auth": "Nextcloud needs you to sign in again.",
+  "expired": "The sign-in request expired.",
+  "offline": "Couldn’t reach Nextcloud. Check your connection and refresh.",
+  "timeout": "Nextcloud took too long to respond. Refresh to try again.",
+  "keyring": "Unlock your desktop keyring, then refresh.",
+  "serverError": "Couldn’t load calendar data. Refresh to try again.",
+  "limit": "The calendar response is too large to display.",
+  "noCalendars": "This account has no event calendars.",
+  "unconfigured": "Set the serverUrl widget setting to your Nextcloud HTTPS address.",
+  "invalidServer": "Check the serverUrl setting. Use your Nextcloud installation’s canonical HTTPS address."
+}

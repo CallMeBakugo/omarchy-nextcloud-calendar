@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "community.nextcloud-calendar",
+  "name": "Nextcloud Calendar",
+  "version": "1.0.0",
+  "author": "Omarchy Nextcloud Calendar contributors",
+  "description": "Bar clock with a Nextcloud CalDAV agenda",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Nextcloud Calendar",
+    "description": "Bar clock with a Nextcloud CalDAV agenda",
+    "category": "Time",
+    "allowMultiple": false
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.clock"
+  }
+}
