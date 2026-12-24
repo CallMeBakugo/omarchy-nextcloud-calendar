@@ -6,10 +6,10 @@ See your Nextcloud events in the Omarchy bar clock. The month grid marks event d
 
 You need an Omarchy desktop with the Quickshell bar and the `omarchy plugin` command, a running Secret Service keyring such as GNOME Keyring, and a Nextcloud account with Calendar enabled. Your computer must trust the HTTPS certificate for your Nextcloud server.
 
-1. Install the Arch packages for reading iCalendar, accessing the desktop keyring, and opening web links.
+1. Install the Arch packages for reading iCalendar and accessing the desktop keyring.
 
    ```sh
-   sudo pacman -S --needed python-icalendar libsecret xdg-utils
+   sudo pacman -S --needed python-icalendar libsecret
    ```
 
 2. Add the plugin. At the **enable** prompt, choose **No**. Enabling it separately in the next step lets Omarchy use the existing clock position.
@@ -25,13 +25,13 @@ You need an Omarchy desktop with the Quickshell bar and the `omarchy plugin` com
    omarchy bar set community.nextcloud-calendar serverUrl 'https://cloud.example.org'
    ```
 
-4. Click the bar clock, select **Connect Nextcloud**, and choose **Grant access** in your browser. Open the clock again after granting access. If the agenda still shows the sign-in prompt, click the refresh icon. Pairing and the open-calendar button use Brave Origin when installed and the system URL opener otherwise.
+4. Click the bar clock, select **Connect Nextcloud**, and choose **Grant access** in your browser. Open the clock again after granting access. If the agenda still shows the sign-in prompt, click the refresh icon. Pairing and the open-calendar button use Omarchy’s desktop portal and your default HTTPS browser.
 
 ## Use
 
 Click a dotted date to read its events. The arrow beside the agenda date opens Nextcloud Calendar for creating or editing events. The widget reads the visible six weeks whenever you open the popup, change the displayed date range, or click refresh. It displays times in the desktop’s local time zone.
 
-Omarchy keeps the server address in your local widget settings. Nextcloud issues an app password during pairing. The plugin stores that password and the account login in your desktop keyring and keeps fetched events in memory.
+Omarchy keeps the server address in your local widget settings. Nextcloud issues an app password during pairing. The plugin stores that password and the account login in your desktop keyring and clears the displayed events when the popup closes.
 
 ## Update or remove
 

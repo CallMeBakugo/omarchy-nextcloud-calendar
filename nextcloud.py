@@ -1,7 +1,6 @@
 """Read Nextcloud Calendar over CalDAV and pair via Nextcloud Login Flow v2."""
 import base64
 import json
-import shutil
 import subprocess
 import sys
 import time
@@ -11,6 +10,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree as ET
 
+import dbus
 from icalendar import Calendar
 
 D = "{DAV:}"
@@ -54,9 +54,11 @@ def endpoint(base, href):
 
 
 def open_browser(url):
-    opener = shutil.which("brave-origin") or "xdg-open"
-    subprocess.Popen([opener, url], stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    # Keep pairing URLs out of process arguments, even if the portal fails.
+    dbus.SessionBus().call_blocking(
+        "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.OpenURI", "OpenURI", "ssa{sv}", ("", url, {}), timeout=10,
+    )
 
 
 def request(url, method, body=b"", headers=None, limit=65536):
@@ -232,14 +234,14 @@ def main():
     signal.signal(signal.SIGALRM, timeout)
     signal.alarm(660 if sys.argv[1] == "pair" else 60)
     try:
-        server = server_url(sys.argv[2])
+        server = server_url(sys.stdin.read(4097))
         if sys.argv[1] == "pair":
             result = pair(server)
         elif sys.argv[1] == "open":
             open_browser(server + "/index.php/apps/calendar/")
             result = {"status": "ok"}
         elif sys.argv[1] == "read":
-            result = agenda(server, date.fromisoformat(sys.argv[3]), date.fromisoformat(sys.argv[4]))
+            result = agenda(server, date.fromisoformat(sys.argv[2]), date.fromisoformat(sys.argv[3]))
         else:
             raise CalendarError("serverError")
     except CalendarError as err:

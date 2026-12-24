@@ -1,3 +1,5 @@
+import io
+import json
 import os
 from datetime import date
 from pathlib import Path
@@ -5,9 +7,11 @@ import re
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import nextcloud
 from nextcloud import CalendarError, day_rows, endpoint, server_url
 
 
@@ -55,22 +59,46 @@ class CalendarTests(unittest.TestCase):
             with self.assertRaises(CalendarError):
                 server_url(value)
 
-    def test_pair_and_discovery_use_the_configured_subdirectory(self):
-        from unittest.mock import patch
-        import json
-        import nextcloud
+    def test_server_stdin_is_validated_before_dispatch(self):
+        server = "https://example.invalid"
+        for action, handler in (("read", "agenda"), ("open", "open_browser"), ("pair", "pair")):
+            args = [action, "2026-11-01", "2026-11-30"] if action == "read" else [action]
+            with (
+                patch("signal.alarm"), patch("signal.signal"),
+                patch.object(sys, "argv", ["nextcloud.py", *args]),
+                patch.object(nextcloud, handler, return_value={"status": "ok"}) as dispatch,
+            ):
+                for value in ("https://user:pass@example.invalid", server + "/?token=sample", server + "/"):
+                    with self.subTest(action=action, value=value), patch("sys.stdin", io.StringIO(value)), \
+                         patch("sys.stdout", new_callable=io.StringIO) as out:
+                        nextcloud.main()
+                        if value == server + "/":
+                            self.assertEqual(json.loads(out.getvalue()), {"status": "ok"})
+                            dispatch.assert_called_once()
+                        else:
+                            self.assertEqual(json.loads(out.getvalue()), {"status": "invalidServer"})
+                            dispatch.assert_not_called()
 
+    def test_pair_and_discovery_use_the_configured_subdirectory(self):
         server = "https://calendar.example.invalid:8443/nextcloud"
         flow = {"poll": {"endpoint": "login/poll", "token": "sample"}, "login": "login/flow"}
         reply = {"server": server, "loginName": "example", "appPassword": "fixture"}
         with patch.object(nextcloud, "request", side_effect=[json.dumps(flow), json.dumps(reply)]) as req, \
-             patch.object(nextcloud, "open_browser") as browser, patch.object(nextcloud, "secret") as keyring, \
-             patch("time.sleep"):
+             patch("dbus.SessionBus") as bus, patch("subprocess.Popen") as spawn, \
+             patch("subprocess.run") as keyring, patch("time.sleep"):
+            keyring.return_value.returncode = 0
             self.assertEqual(nextcloud.pair(server), {"status": "ok"})
             self.assertEqual([call.args[0] for call in req.call_args_list],
                              [server + "/index.php/login/v2", server + "/login/poll"])
-            browser.assert_called_once_with(server + "/login/flow")
-            keyring.assert_called_once_with(server, "store", json.dumps(["example", "fixture"]))
+            bus.return_value.call_blocking.assert_called_once_with(
+                "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                "org.freedesktop.portal.OpenURI", "OpenURI", "ssa{sv}", ("", server + "/login/flow", {}), timeout=10,
+            )
+            spawn.assert_not_called()
+            keyring.assert_called_once()
+            self.assertEqual(keyring.call_args.args[0][-2:], ["server", server])
+            self.assertNotIn("/login/flow", str(keyring.call_args.args))
+            self.assertEqual(keyring.call_args.kwargs["input"], json.dumps(["example", "fixture"]))
 
         dav = nextcloud.Dav(server, "example", "fixture")
         with patch.object(dav, "linked", side_effect=[server + "/principal/", server + "/home/"]) as linked, \

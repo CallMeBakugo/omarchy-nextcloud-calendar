@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 
 Item {
@@ -24,11 +23,45 @@ Item {
     refresh()
   }
 
-  function openWeb() {
-    Quickshell.execDetached([python, "-B", helper, "open", serverUrl])
+  component ServerProcess: Process {
+    property string server
+    property bool stale: false
+
+    function startFor(url) {
+      if (running) return
+      server = url
+      stale = false
+      stdinEnabled = true
+      running = true
+    }
+
+    onStarted: {
+      write(server)
+      stdinEnabled = false
+    }
   }
 
-  onPanelOpenChanged: refresh()
+  function openWeb() {
+    browser.startFor(serverUrl)
+  }
+
+  ServerProcess {
+    id: browser
+    command: [feed.python, "-B", feed.helper, "open"]
+  }
+
+  onPanelOpenChanged: {
+    if (panelOpen) {
+      refresh()
+    } else {
+      days = ({})
+      reader.stale = true
+      pairing.stale = true
+      queued = false
+      debounce.stop()
+    }
+  }
+
   onFirstDayChanged: {
     days = ({})
     status = "loading"
@@ -44,24 +77,22 @@ Item {
         feed.queued = true
         return
       }
-      reader.server = feed.serverUrl
       reader.first = feed.firstDay
-      reader.command = [feed.python, "-B", feed.helper, "read", reader.server, reader.first, feed.endDay]
+      reader.command = [feed.python, "-B", feed.helper, "read", reader.first, feed.endDay]
       feed.status = "loading"
-      reader.running = true
+      reader.startFor(feed.serverUrl)
     }
   }
 
-  Process {
+  ServerProcess {
     id: reader
     property string first
-    property string server
     stdout: StdioCollector { id: result; waitForEnd: true }
     onExited: function(code) {
-      if (server === feed.serverUrl && first === feed.firstDay && !pairing.running) {
+      if (!stale && server === feed.serverUrl && first === feed.firstDay && !pairing.running) {
         try {
           const data = JSON.parse(result.text)
-          feed.days = data.days || ({})
+          feed.days = data.status === "ok" && data.days ? data.days : ({})
           feed.status = data.status
         } catch (err) {
           feed.days = ({})
@@ -78,17 +109,15 @@ Item {
   function connectAccount() {
     if (pairing.running) return
     status = "pairing"
-    pairing.server = serverUrl
-    pairing.running = true
+    pairing.startFor(serverUrl)
   }
 
-  Process {
+  ServerProcess {
     id: pairing
-    property string server
-    command: [feed.python, "-B", feed.helper, "pair", server]
+    command: [feed.python, "-B", feed.helper, "pair"]
     stdout: StdioCollector { id: loginResult; waitForEnd: true }
     onExited: function(code) {
-      if (server !== feed.serverUrl) { feed.refresh(); return }
+      if (stale || server !== feed.serverUrl) { feed.refresh(); return }
       try { feed.status = JSON.parse(loginResult.text).status }
       catch (err) { feed.status = "serverError" }
       if (feed.status === "ok") feed.refresh()
